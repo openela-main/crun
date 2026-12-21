@@ -17,13 +17,14 @@
 %global wasmedge_opts --with-wasmedge
 %endif
 
-# krun support on Fedora and RHEL 10+
-%if %{defined fedora} || 0%{?rhel} >= 10
+# krun only exists on fedora
+%if %{defined fedora}
 %global krun_support 1
 %global krun_opts --with-libkrun
 %endif
 
 %endif
+
 
 Summary: OCI runtime written in C
 Name: crun
@@ -36,8 +37,8 @@ Epoch: 102
 # If that's what you're reading, Version must be 0, and will be updated by Packit for
 # copr and koji builds.
 # If you're reading this on dist-git, the version is automatically filled in by Packit.
-Version: 1.30.1
-Release: 2%{?dist}
+Version: 1.31
+Release: 1%{?dist}
 URL: https://github.com/containers/%{name}
 Source0: %{url}/releases/download/%{version}/%{name}-%{version}.tar.zst
 License: GPL-2.0-only
@@ -56,11 +57,10 @@ BuildRequires: libcap-devel
 BuildRequires: libkrun-devel
 %endif
 BuildRequires: systemd-devel
-BuildRequires: json-c-devel
+BuildRequires: json-c-devel >= 0.14
 BuildRequires: libseccomp-devel
 BuildRequires: python3-libmount
 BuildRequires: libtool
-BuildRequires: protobuf-c-devel
 BuildRequires: criu-devel >= 3.17.1-2
 Recommends: criu >= 3.17.1
 Recommends: criu-libs
@@ -68,6 +68,8 @@ Recommends: criu-libs
 BuildRequires: wasmedge-devel
 %endif
 BuildRequires: python
+BuildRequires: glibc-static
+Requires: (container-selinux >= 4:2.240.0-3 if selinux-policy)
 Provides: oci-runtime
 
 %description
@@ -104,7 +106,7 @@ Recommends: wasmedge
 
 %build
 ./autogen.sh
-./configure --disable-silent-rules %{krun_opts} %{wasmedge_opts} %{blake3_opts}
+%configure --disable-silent-rules %{krun_opts} %{wasmedge_opts} %{blake3_opts}
 %make_build
 
 %install
@@ -117,6 +119,7 @@ rm -rf %{buildroot}%{_prefix}/lib*
 %files
 %license COPYING
 %{_bindir}/%{name}
+%{_includedir}/libcrun.h
 %{_mandir}/man1/%{name}.1.gz
 
 %if %{defined krun_support}
@@ -133,22 +136,32 @@ rm -rf %{buildroot}%{_prefix}/lib*
 %endif
 
 %changelog
-* Tue Sep 29 2026 Jindrich Novy <jnovy@redhat.com> - 1.30.1-2
-- port spec from upstream tarball: replace yajl with json-c-devel, add embedded
-  blake3 support - Resolves: RHEL-257422
+* Thu Dec 17 2026 Jindrich Novy <jnovy@redhat.com> - 1.31-1
+- update to https://github.com/containers/crun/releases/tag/1.31
+- CVE-2026-115520: refuse external mount keys that CRIU cannot read back
+- Resolves: RHEL-324509
 
-* Tue Sep 29 2026 Jindrich Novy <jnovy@redhat.com> - 1.30.1-1
+* Fri Sep 25 2026 Jindrich Novy <jnovy@redhat.com> - 1.30.1-1
 - update to https://github.com/containers/crun/releases/tag/1.30.1
-- Resolves: RHEL-257422
+- Resolves: RHEL-260475
 
-* Mon Apr 13 2026 Jindrich Novy <jnovy@redhat.com> - 1.27-2
-- enable krun handler for crun on RHEL 10
-- Resolves: RHEL-161090
+* Thu Aug 13 2026 Jindrich Novy <jnovy@redhat.com> - 1.29.1-1
+- update to https://github.com/containers/crun/releases/tag/1.29.1
+- Resolves: RHEL-185736
 
-* Mon Mar 30 2026 Jindrich Novy <jnovy@redhat.com> - 1.27-1
+* Wed Jun 17 2026 Jindrich Novy <jnovy@redhat.com> - 1.28-1
+- update to https://github.com/containers/crun/releases/tag/1.28
+- Resolves: RHEL-185736
+* Mon Apr 20 2026 Jindrich Novy <jnovy@redhat.com> - 1.27-1
 - update to https://github.com/containers/crun/releases/tag/1.27
-- fixes CVE-2026-30892 crun: crun: Privilege escalation due to incorrect parsing of the `--user` option [rhel-10.2]
-- Resolves: RHEL-161418
+- add conditional Requires on container-selinux for SELinux-enabled systems
+- Resolves: RHEL-164639
+- Resolves: RHEL-169517
+
+* Fri Feb 27 2026 Jindrich Novy <jnovy@redhat.com> - 1.26-2
+- use %%configure macro instead of ./configure to inject RPM hardening flags
+  (stack protector, FORTIFY_SOURCE)
+- Resolves: RHEL-152226
 
 * Wed Jan 21 2026 Jindrich Novy <jnovy@redhat.com> - 1.26-1
 - update to https://github.com/containers/crun/releases/tag/1.26
